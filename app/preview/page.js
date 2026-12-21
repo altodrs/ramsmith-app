@@ -22,6 +22,11 @@ export default async function PreviewPage({ searchParams }) {
 
   return (
     <main className="page">
+      <ol className="step-track" aria-label="Progress">
+        <li className="done"><span>Pick your job</span></li>
+        <li className="current" aria-current="step"><span>Preview</span></li>
+        <li><span>Pay &amp; download</span></li>
+      </ol>
       <div className="intro">
         <h1>Preview your RAMS</h1>
         <p>

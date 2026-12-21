@@ -4,6 +4,16 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+// The 4 core tools. Kept to 4 single links (no dropdowns) on purpose; the
+// SEO pages that used to live here (Trades, Industries, About RAMS,
+// Pricing, Free Resources) are linked from the footer in app/layout.js.
+const PILLARS = [
+  { href: "/runs", label: "Runs Board", sub: "Van & trailer runs, site surplus" },
+  { href: "/rams", label: "RAMS Generator", sub: "£15 per document" },
+  { href: "/waste-transfer-note", label: "Waste Notes", sub: "Free waste transfer notes" },
+  { href: "/tools", label: "Site Tools", sub: "Free quotes & calculators" },
+];
+
 // Mobile menu state needs a Client Component; the masthead itself still
 // renders on every page via app/layout.js (a Server Component) same as
 // before, homepage included.
@@ -31,31 +41,18 @@ export default function SiteNav() {
         </a>
 
         <nav className="site-nav" aria-label="Main">
-          <Link href="/rams" className={isActive("/rams") ? "active" : undefined}>
-            Trades
-          </Link>
-          <Link href="/industries" className={isActive("/industries") ? "active" : undefined}>
-            Industries
-          </Link>
-          <Link href="/about-rams" className={isActive("/about-rams") ? "active" : undefined}>
-            About RAMS
-          </Link>
-          <Link href="/pricing" className={isActive("/pricing") ? "active" : undefined}>
-            Pricing
-          </Link>
-          <Link
-            href="/resources"
-            className={`nav-wide-only${isActive("/resources") ? " active" : ""}`}
-          >
-            Free Resources
-          </Link>
+          {PILLARS.map((p) => (
+            <Link key={p.href} href={p.href} className={isActive(p.href) ? "active" : undefined}>
+              {p.label}
+            </Link>
+          ))}
         </nav>
 
         <div className="masthead-actions">
           <Link href={signedIn ? "/account" : "/login"} className="masthead-signin">
             {signedIn ? "Account" : "Sign in"}
           </Link>
-          <Link href="/" className="button masthead-cta">
+          <Link href="/#start" className="button masthead-cta">
             Create my RAMS
           </Link>
         </div>
@@ -76,25 +73,16 @@ export default function SiteNav() {
 
       {open ? (
         <div id="masthead-mobile-menu" className="masthead-mobile-menu">
-          <Link href="/rams" onClick={() => setOpen(false)}>
-            Trades
-          </Link>
-          <Link href="/industries" onClick={() => setOpen(false)}>
-            Industries
-          </Link>
-          <Link href="/about-rams" onClick={() => setOpen(false)}>
-            About RAMS
-          </Link>
-          <Link href="/pricing" onClick={() => setOpen(false)}>
-            Pricing
-          </Link>
-          <Link href="/resources" onClick={() => setOpen(false)}>
-            Free Resources
-          </Link>
+          {PILLARS.map((p) => (
+            <Link key={p.href} href={p.href} onClick={() => setOpen(false)}>
+              {p.label}
+              <span className="masthead-mobile-sub">{p.sub}</span>
+            </Link>
+          ))}
           <Link href={signedIn ? "/account" : "/login"} onClick={() => setOpen(false)}>
             {signedIn ? "Account" : "Sign in"}
           </Link>
-          <Link href="/" className="button" onClick={() => setOpen(false)}>
+          <Link href="/#start" className="button" onClick={() => setOpen(false)}>
             Create my RAMS
           </Link>
         </div>
