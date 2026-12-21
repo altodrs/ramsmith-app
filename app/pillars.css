@@ -832,3 +832,287 @@ body:has(.pillar-band) .site-footer-cols {
   font-weight: 700;
   color: var(--brand);
 }
+
+/* ---------- Ramsforge Runs ---------- */
+.runs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 12px;
+}
+.runs-tabs {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+}
+.runs-tabs button {
+  min-height: 44px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.runs-tabs button[aria-selected="true"] {
+  background: var(--slate);
+  color: #fff;
+}
+.tool-page .button.runs-post-btn {
+  width: auto;
+  min-height: 48px;
+  padding: 0 20px;
+  font-weight: 700;
+}
+.runs-areas {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 16px;
+  scrollbar-width: none;
+}
+.runs-areas::-webkit-scrollbar {
+  display: none;
+}
+.runs-areas button {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 500;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.runs-areas button[aria-pressed="true"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.runs-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+@media (min-width: 820px) {
+  .runs-list {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.runs-empty {
+  color: var(--muted);
+  padding: 24px 0;
+}
+.run-card {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.run-card:hover {
+  border-color: rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow);
+}
+.run-card--mine {
+  border: 2px solid var(--brand);
+}
+.run-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.run-route {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.run-route span[aria-hidden] {
+  color: var(--brand);
+  padding: 0 2px;
+}
+.run-distance {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.run-price {
+  text-align: right;
+  flex-shrink: 0;
+}
+.run-price-amount {
+  display: block;
+  font-family: var(--font-headline), sans-serif;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--ink);
+}
+.run-price-pay {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.run-meta {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px 14px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-radius: 10px;
+}
+.run-meta dt {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.run-meta dd {
+  margin: 1px 0 0;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+.run-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.run-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--muted);
+}
+.run-tag--urgent {
+  background: var(--red-bg);
+  border-color: transparent;
+  color: var(--red);
+}
+.run-tag--mine {
+  background: var(--brand);
+  border-color: transparent;
+  color: #fff;
+}
+.run-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--green);
+}
+.run-badge--new {
+  color: var(--muted);
+}
+.run-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.run-card .button.run-claim {
+  width: auto;
+  flex: 1;
+  min-height: 48px;
+  font-weight: 700;
+  font-size: 1rem;
+}
+.run-counter {
+  min-height: 48px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.run-post {
+  border: 2px solid var(--slate);
+}
+.price-guide {
+  background: var(--slate);
+  color: #fff;
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.price-guide p {
+  margin: 0;
+}
+.price-guide-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+.price-guide-range {
+  font-family: var(--font-headline), sans-serif;
+  font-size: 2.2rem;
+  line-height: 1.1;
+}
+.price-guide-how {
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.72);
+}
+.join-modal {
+  width: min(480px, calc(100vw - 24px));
+}
+.join-body {
+  padding: 14px 20px 20px;
+  overflow-y: auto;
+}
+.join-target {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-radius: 10px;
+  font-size: 0.92rem;
+}
+.join-body .field input,
+.join-body .field select {
+  font-size: 16px;
+  min-height: 46px;
+  width: 100%;
+}
+.join-body .field {
+  margin-bottom: 12px;
+}
+.button.tool-primary-modal {
+  min-height: 50px;
+  font-weight: 700;
+  font-size: 1rem;
+  margin: 4px 0 10px;
+}
+.runs-how {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+}
