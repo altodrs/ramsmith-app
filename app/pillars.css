@@ -730,6 +730,7 @@ body:has(.pillar-band) .site-footer-cols {
 }
 .totals {
   margin-left: auto;
+  width: 100%;
   max-width: 320px;
   font-size: 0.95rem;
 }
