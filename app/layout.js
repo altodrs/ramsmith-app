@@ -2,6 +2,7 @@ import localFont from "next/font/local";
 import { Anton } from "next/font/google";
 import SiteNav from "@/components/SiteNav";
 import "./globals.css";
+import "./pillars.css";
 
 const satoshi = localFont({
   src: [
@@ -36,6 +37,28 @@ export default function RootLayout({ children }) {
         <SiteNav />
         {children}
         <footer className="site-footer">
+          <div className="site-footer-cols">
+            <div className="site-footer-col">
+              <p className="site-footer-head">Tools</p>
+              <a href="/runs">Ramsforge Runs</a>
+              <a href="/">RAMS Generator</a>
+              <a href="/waste-transfer-note">Waste Transfer Notes</a>
+              <a href="/tools">Site Tools</a>
+            </div>
+            <div className="site-footer-col">
+              <p className="site-footer-head">RAMS</p>
+              <a href="/rams">Trades</a>
+              <a href="/industries">Industries</a>
+              <a href="/about-rams">About RAMS</a>
+              <a href="/pricing">Pricing</a>
+            </div>
+            <div className="site-footer-col">
+              <p className="site-footer-head">Free stuff</p>
+              <a href="/resources">Free Resources</a>
+              <a href="/tools/quote">Quote Builder</a>
+              <a href="/tools#calculators">Site Calculators</a>
+            </div>
+          </div>
           <div className="site-footer-inner">
             <span>&copy; {new Date().getFullYear()} Ramsforge</span>
             <a href="/terms">Terms &amp; Declarations</a>

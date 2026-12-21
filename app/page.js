@@ -1,6 +1,8 @@
 import Link from "next/link";
 import TradeForm from "@/components/TradeForm";
 import HeroPhoneOverlay from "@/components/HeroPhoneOverlay";
+import PillarCards from "@/components/hub/PillarCards";
+import SampleRamsButton from "@/components/hub/SampleRamsButton";
 import { trades } from "@/lib/trades";
 import { industries } from "@/lib/industries";
 
@@ -51,7 +53,7 @@ export default function HomePage() {
 
       <HeroPhoneOverlay />
 
-      <div className="hero-below-orange">
+      <div className="hero-below-orange" id="start">
         <div className="hero-below-orange-inner">
           <TradeForm trades={[...trades, ...industries]} />
           <p className="browse-link">
@@ -61,6 +63,18 @@ export default function HomePage() {
           </p>
         </div>
       </div>
+
+      <div className="trust-strip">
+        <ul className="trust-strip-list">
+          <li>Built around CDM 2015 &amp; HSE guidance</li>
+          <li>Instant PDF download</li>
+          <li>Secure card payment by Stripe</li>
+          <li>Free corrections within 14 days</li>
+        </ul>
+        <SampleRamsButton />
+      </div>
+
+      <PillarCards />
 
       <script
         type="application/ld+json"
