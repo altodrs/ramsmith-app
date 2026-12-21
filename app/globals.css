@@ -228,7 +228,8 @@ a {
 .hero-phone-overlay {
   display: none;
 }
-.page-home .intro h1 {
+.page-home .intro h1,
+.page-home .intro .hero-rams-title {
   font-size: clamp(2.3rem, 5.2vw, 3.75rem);
   color: var(--ink);
   text-transform: uppercase;
@@ -249,7 +250,8 @@ a {
   color: #fff;
 }
 @media (min-width: 761px) {
-  .page-home .intro h1 {
+  .page-home .intro h1,
+  .page-home .intro .hero-rams-title {
     font-size: clamp(1.7rem, 4.7vw, 5rem);
   }
 }
@@ -354,7 +356,8 @@ a {
   }
 }
 
-.intro h1 {
+.intro h1,
+.intro .hero-rams-title {
   font-family: var(--font-headline), sans-serif;
   font-weight: 400;
   letter-spacing: 0;

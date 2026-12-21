@@ -417,10 +417,17 @@ export default function RunsBoard() {
   const [justPosted, setJustPosted] = useState(null);
 
   useEffect(() => {
+    let saved = null;
     try {
-      setMember(JSON.parse(localStorage.getItem(MEMBER_KEY) || "null"));
+      saved = JSON.parse(localStorage.getItem(MEMBER_KEY) || "null");
+      setMember(saved);
       setMyRuns(JSON.parse(localStorage.getItem(MY_RUNS_KEY) || "[]"));
     } catch {}
+    // /runs?post=1 (the homepage "Post a run" button) opens the post flow.
+    if (new URLSearchParams(window.location.search).get("post") === "1") {
+      if (!saved) setDialog({ kind: "post" });
+      setPosting(true);
+    }
   }, []);
 
   const saveMember = (m) => {

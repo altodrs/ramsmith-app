@@ -52,7 +52,7 @@ export default function SiteNav() {
           <Link href={signedIn ? "/account" : "/login"} className="masthead-signin">
             {signedIn ? "Account" : "Sign in"}
           </Link>
-          <Link href="/" className="button masthead-cta">
+          <Link href="/#start" className="button masthead-cta">
             Create my RAMS
           </Link>
         </div>
@@ -82,7 +82,7 @@ export default function SiteNav() {
           <Link href={signedIn ? "/account" : "/login"} onClick={() => setOpen(false)}>
             {signedIn ? "Account" : "Sign in"}
           </Link>
-          <Link href="/" className="button" onClick={() => setOpen(false)}>
+          <Link href="/#start" className="button" onClick={() => setOpen(false)}>
             Create my RAMS
           </Link>
         </div>

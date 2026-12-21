@@ -293,7 +293,7 @@
 /* ---------- Homepage: pillar band ---------- */
 .pillar-band {
   background: var(--slate);
-  padding: 44px 24px 52px;
+  padding: 44px 0 52px;
 }
 /* The band runs straight into the dark footer, no cream gap. */
 body:has(.pillar-band) .site-footer {
@@ -305,6 +305,7 @@ body:has(.pillar-band) .site-footer-cols {
 .pillar-band-inner {
   max-width: 1200px;
   margin: 0 auto;
+  padding: 0 24px;
 }
 .pillar-band-head h2 {
   font-family: var(--font-headline), sans-serif;
@@ -1115,4 +1116,187 @@ body:has(.pillar-band) .site-footer-cols {
   padding-left: 20px;
   display: grid;
   gap: 8px;
+}
+
+/* ---------- Homepage lead: Runs hero ---------- */
+.runs-hero {
+  padding: 28px 0 36px;
+  border-bottom: 1px solid var(--border-strong);
+}
+.runs-hero-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  align-items: center;
+}
+@media (min-width: 960px) {
+  .runs-hero {
+    padding: 44px 0 52px;
+  }
+  .runs-hero-inner {
+    grid-template-columns: 1.1fr 1fr;
+    gap: 48px;
+  }
+}
+.runs-hero h1 {
+  font-family: var(--font-headline), sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  font-size: clamp(2.6rem, 6.4vw, 5rem);
+  line-height: 0.95;
+  margin: 14px 0 14px;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.runs-hero-lede {
+  font-size: 1.1rem;
+  color: var(--muted);
+  max-width: 52ch;
+  margin: 0 0 20px;
+  border-left: 3px solid var(--brand);
+  padding-left: 16px;
+}
+.runs-hero-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+.button.runs-hero-primary {
+  width: auto;
+  min-height: 54px;
+  padding: 0 28px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 1.08rem;
+  font-weight: 700;
+  text-decoration: none;
+  border-radius: 10px;
+}
+.runs-hero-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 2px solid var(--brand);
+}
+.runs-hero-points {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+.runs-hero-points li::before {
+  content: "\2713";
+  color: var(--green);
+  font-weight: 700;
+  margin-right: 6px;
+}
+.runs-hero-board {
+  background: var(--slate);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+}
+.runs-hero-board-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 4px 6px;
+}
+.runs-hero-board-note {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.78rem;
+}
+.runs-mini {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 12px 14px;
+  text-decoration: none;
+  color: var(--ink);
+  border-left: 4px solid var(--brand);
+  transition: transform 0.15s ease;
+}
+.runs-mini:hover {
+  transform: translateX(3px);
+}
+.runs-mini-main {
+  min-width: 0;
+}
+.runs-mini-route {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1rem;
+}
+.runs-mini-route span[aria-hidden] {
+  color: var(--brand);
+}
+.runs-mini-meta {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.runs-mini-price {
+  text-align: right;
+  flex-shrink: 0;
+}
+.runs-mini-price span {
+  display: block;
+  font-family: var(--font-headline), sans-serif;
+  font-size: 1.7rem;
+  line-height: 1;
+}
+.runs-mini-price small {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.runs-hero-board-all {
+  align-self: flex-end;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-decoration: none;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+}
+.runs-hero-board-all:hover {
+  color: var(--brand);
+}
+.page-home .intro p.hero-rams-eyebrow {
+  margin: 24px 0 6px;
+  border: none;
+  padding: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand);
 }

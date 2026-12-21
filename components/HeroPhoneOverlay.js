@@ -16,7 +16,7 @@ export default function HeroPhoneOverlay() {
   useLayoutEffect(() => {
     const update = () => {
       const pageHome = document.querySelector(".page-home");
-      const h1 = document.querySelector(".page-home h1");
+      const h1 = document.querySelector(".page-home .hero-rams-title");
       const zone = document.querySelector(".page-home .hero-orange-zone");
       const pageHomeInner = document.querySelector(".page-home-inner");
       const priceRow = document.querySelector(".price-row");

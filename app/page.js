@@ -2,6 +2,7 @@ import Link from "next/link";
 import TradeForm from "@/components/TradeForm";
 import HeroPhoneOverlay from "@/components/HeroPhoneOverlay";
 import PillarCards from "@/components/hub/PillarCards";
+import RunsHero from "@/components/runs/RunsHero";
 import SampleRamsButton from "@/components/hub/SampleRamsButton";
 import { trades } from "@/lib/trades";
 import { industries } from "@/lib/industries";
@@ -33,10 +34,13 @@ const websiteSchema = {
 export default function HomePage() {
   return (
     <main className="page-home">
+      <RunsHero />
+
       <div className="page-home-inner">
         <div className="intro hero-orange-zone">
           <div className="hero-orange-top">
-            <h1>Generate a site-specific UK RAMS in minutes</h1>
+            <p className="hero-rams-eyebrow">Paperwork for the job</p>
+            <h2 className="hero-rams-title">Generate a site-specific UK RAMS in minutes</h2>
             <p>
               Built around CDM 2015 and HSE guidance: pick your job, add the
               site, and get a RAMS ready to review and sign in minutes, with
