@@ -1300,3 +1300,33 @@ body:has(.pillar-band) .site-footer-cols {
   text-transform: uppercase;
   color: var(--brand);
 }
+
+/* Runs hero on the brand black. */
+.runs-hero {
+  background: var(--slate);
+  color: #fff;
+  border-bottom: 4px solid var(--brand);
+}
+.runs-hero h1 {
+  color: #fff;
+}
+.runs-hero .status-pill--live {
+  background: rgba(255, 255, 255, 0.1);
+}
+.runs-hero-lede {
+  color: rgba(255, 255, 255, 0.75);
+}
+.runs-hero-secondary {
+  color: #fff;
+}
+.runs-hero-points {
+  color: rgba(255, 255, 255, 0.85);
+}
+.runs-hero-points li::before {
+  color: #4ade80;
+}
+.runs-hero-board {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+}
