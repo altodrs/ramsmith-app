@@ -2,10 +2,23 @@ import Link from "next/link";
 import StatusPill from "@/components/hub/StatusPill";
 import { SAMPLE_RUNS } from "@/lib/runs/sampleRuns";
 
+// Real open runs from the board, or the examples while it's quiet. The
+// import is dynamic so a missing/broken database only ever falls back to
+// the examples and can never take the homepage down.
+async function latestRuns() {
+  try {
+    const { latestOpenRuns } = await import("@/lib/runs/server");
+    const real = await latestOpenRuns(3);
+    if (real.length) return { runs: real, real: true };
+  } catch (err) {
+    console.error("RunsHero: falling back to example runs:", err.message);
+  }
+  return { runs: SAMPLE_RUNS.slice(0, 3), real: false };
+}
+
 // Homepage lead: the Runs board, with a peek at the latest runs.
-// Beta: these are the sample runs from lib/runs/sampleRuns.js.
-export default function RunsHero() {
-  const latest = SAMPLE_RUNS.slice(0, 3);
+export default async function RunsHero() {
+  const { runs: latest, real } = await latestRuns();
   return (
     <section className="runs-hero" aria-labelledby="runs-hero-title">
       <div className="runs-hero-inner">
@@ -26,7 +39,7 @@ export default function RunsHero() {
             </Link>
           </div>
           <ul className="runs-hero-points">
-            <li>Free to browse, no login</li>
+            <li>Free to browse, free to post</li>
             <li>Fair price guide built in</li>
             <li>Cash or bank transfer on the day</li>
           </ul>
@@ -35,7 +48,7 @@ export default function RunsHero() {
         <div className="runs-hero-board" aria-label="Latest runs">
           <div className="runs-hero-board-head">
             <span>Latest runs</span>
-            <span className="runs-hero-board-note">Sample runs while we're in beta</span>
+            <span className="runs-hero-board-note">{real ? "Live on the board" : "Example runs while we're in beta"}</span>
           </div>
           {latest.map((r) => (
             <Link key={r.id} href="/runs" className="runs-mini">

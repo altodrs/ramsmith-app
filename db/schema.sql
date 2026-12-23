@@ -104,3 +104,76 @@ CREATE TABLE IF NOT EXISTS webhook_events (
   type            TEXT NOT NULL,
   received_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Ramsforge Runs. Free board: posters and drivers sign in with the same
+-- email link as RAMS customers. Ramsforge never handles run payments; the
+-- poster pays the driver direct, so there's no money column for payouts.
+
+-- One row per signed-in Runs user: the contact details shared with the
+-- other side once a run is claimed, plus which postcode areas they want
+-- new-run emails for.
+CREATE TABLE IF NOT EXISTS runs_profiles (
+  user_id        UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  display_name   TEXT NOT NULL,
+  mobile         TEXT NOT NULL,
+  home_postcode  TEXT NOT NULL,
+  vehicle_id     TEXT NOT NULL DEFAULT 'none',
+  -- Postcode areas, letters only (e.g. {KA,G}). Matched against runs.area.
+  alert_areas    TEXT[] NOT NULL DEFAULT '{}',
+  alerts_email   BOOLEAN NOT NULL DEFAULT false,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS runs (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  poster_id       UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  area            TEXT NOT NULL,             -- postcode area of pickup, e.g. KA
+  from_postcode   TEXT NOT NULL,             -- full postcode, only shared once claimed
+  to_postcode     TEXT NOT NULL,
+  from_label      TEXT NOT NULL,             -- public: district + town, e.g. "KA11 Irvine"
+  to_label        TEXT NOT NULL,
+  miles           INTEGER NOT NULL DEFAULT 0,
+  load            TEXT NOT NULL,
+  vehicle_id      TEXT NOT NULL,
+  collect_window  TEXT NOT NULL,
+  price           INTEGER NOT NULL CHECK (price > 0),  -- whole pounds, paid poster -> driver direct
+  payment         TEXT NOT NULL,
+  heavy           BOOLEAN NOT NULL DEFAULT false,
+  urgent          BOOLEAN NOT NULL DEFAULT false,
+  status          TEXT NOT NULL DEFAULT 'open'
+                    CHECK (status IN ('open', 'claimed', 'cancelled')),
+  claimed_by      UUID REFERENCES users(id) ON DELETE SET NULL,
+  claimed_at      TIMESTAMPTZ,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- Reserved for paid features that are NOT built yet (Pro Driver early
+  -- access, £4 Urgent Boost). Unused while the board is free; here so
+  -- they can be switched on later without reshaping the table.
+  early_access_until TIMESTAMPTZ,
+  is_boosted      BOOLEAN NOT NULL DEFAULT false,
+  boosted_at      TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS runs_open_idx ON runs (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS runs_poster_idx ON runs (poster_id, created_at DESC);
+
+-- Every claim or counter-offer a driver sends. A claim takes the run
+-- (first come, first served); a counter-offer just goes to the poster.
+CREATE TABLE IF NOT EXISTS run_claims (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  run_id        UUID NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+  driver_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind          TEXT NOT NULL CHECK (kind IN ('claim', 'counter')),
+  counter_price INTEGER,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (run_id, driver_id, kind)
+);
+
+-- One row per new-run alert email sent. Stops double alerts for the same
+-- run and lets us cap alerts per day under Resend's free plan limit.
+CREATE TABLE IF NOT EXISTS run_alerts_sent (
+  run_id   UUID NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+  user_id  UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sent_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (run_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS run_alerts_sent_day_idx ON run_alerts_sent (sent_at);

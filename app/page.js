@@ -15,6 +15,10 @@ export const metadata = {
   alternates: { canonical: "https://ramsforge.co.uk" },
 };
 
+// The hero shows the latest real runs; re-check every 5 minutes (posting a
+// run also refreshes it straight away).
+export const revalidate = 300;
+
 const SITE_URL = "https://ramsforge.co.uk";
 
 // Organization + WebSite markup lets Google show "Ramsforge" as the site

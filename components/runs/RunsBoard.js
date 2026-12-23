@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import NextStepBanner from "@/components/hub/NextStepBanner";
 import { AREAS, SAMPLE_RUNS, SAMPLE_SURPLUS } from "@/lib/runs/sampleRuns";
-import { VEHICLES, EXTRA_HEAVY, EXTRA_URGENT, guidePrice, isLowOffer, estimateMiles, vehicleById } from "@/lib/runs/priceGuide";
+import { VEHICLES, EXTRA_HEAVY, EXTRA_URGENT, guidePrice, isLowOffer, estimateMiles, vehicleById, looksLikePostcode } from "@/lib/runs/priceGuide";
+import { areaName, parseAlertAreas } from "@/lib/runs/postcodeAreas";
+import { runsSignIn, saveRunsProfile, postRun, takeDownRun, claimRun, sendCounterOffer } from "@/app/runs/actions";
 
-// BETA: there's no database behind the board yet. Sample runs come from
-// lib/runs/sampleRuns.js; sign-up details and posted runs are kept in this
-// browser's localStorage only and never sent anywhere.
-const MEMBER_KEY = "ramsforge-runs-member";
-const MY_RUNS_KEY = "ramsforge-runs-mine";
+// Real runs come from Postgres (app/runs/page.js passes them in). Posting,
+// claiming and counter-offers need the same email-link sign-in as RAMS
+// customers. Sample runs only show when an area has no real ones yet, and
+// are always labelled "Example".
 
 const areaOf = (postcode) => {
   const m = String(postcode || "").trim().toUpperCase().match(/^[A-Z]{1,2}/);
@@ -18,18 +20,40 @@ const areaOf = (postcode) => {
 
 function Reliability({ poster }) {
   if (!poster) return null;
-  if (!poster.runs) return <span className="run-badge run-badge--new">New poster</span>;
+  if (!poster.runs) return <span className="run-badge run-badge--new">{poster.name ? `${poster.name} · ` : ""}New poster</span>;
+  const title = poster.onTime != null ? `${poster.runs} runs posted, ${poster.onTime}% collected on time` : `${poster.runs} runs posted`;
   return (
-    <span className="run-badge" title={`${poster.runs} runs posted, ${poster.onTime}% collected on time`}>
+    <span className="run-badge" title={title}>
       <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
         <path d="M5 12.5l4.5 4.5L19 7.5" />
       </svg>
-      {poster.name} · {poster.runs} runs · {poster.onTime}% on time
+      {poster.name} · {poster.runs} runs{poster.onTime != null ? ` · ${poster.onTime}% on time` : ""}
     </span>
   );
 }
 
-function RunCard({ run, onClaim, onCounter }) {
+function ContactBox({ run }) {
+  const c = run.contact;
+  if (!c) return null;
+  return (
+    <div className="run-contact">
+      {c.role === "poster" ? (
+        <>
+          <strong>You claimed this run.</strong> Ring {c.name} on <a href={`tel:${c.mobile}`}>{c.mobile}</a> to sort the
+          pickup. Pickup {c.fromPostcode}, drop-off {c.toPostcode}.
+        </>
+      ) : (
+        <>
+          <strong>Claimed by {c.name}.</strong> Their mobile: <a href={`tel:${c.mobile}`}>{c.mobile}</a>. You pay them
+          direct on the day.
+        </>
+      )}
+    </div>
+  );
+}
+
+function RunCard({ run, onClaim, onCounter, onTakeDown, busy }) {
+  const claimed = run.status === "claimed";
   return (
     <article className={`run-card${run.mine ? " run-card--mine" : ""}`}>
       <div className="run-card-top">
@@ -60,12 +84,23 @@ function RunCard({ run, onClaim, onCounter }) {
         </div>
       </dl>
       <div className="run-tags">
-        {run.mine ? <span className="run-tag run-tag--mine">Your run</span> : <span className="run-tag">Sample</span>}
+        {run.mine ? <span className="run-tag run-tag--mine">Your run</span> : null}
+        {!run.real ? <span className="run-tag">Example</span> : null}
+        {claimed ? <span className="run-tag">Claimed</span> : null}
         {run.urgent ? <span className="run-tag run-tag--urgent">Same-day</span> : null}
         {run.heavy ? <span className="run-tag">2-person lift</span> : null}
-        <Reliability poster={run.poster} />
+        {run.mine ? null : <Reliability poster={run.poster} />}
       </div>
-      {run.mine ? null : (
+      <ContactBox run={run} />
+      {run.mine ? (
+        claimed ? null : (
+          <div className="run-actions">
+            <button type="button" className="run-counter" disabled={busy} onClick={() => onTakeDown(run)}>
+              Take it down
+            </button>
+          </div>
+        )
+      ) : claimed ? null : (
         <div className="run-actions">
           <button type="button" className="button run-claim" onClick={() => onClaim(run)}>
             Claim run
@@ -103,7 +138,7 @@ function SurplusCard({ item, onClaim }) {
         </div>
       </dl>
       <div className="run-tags">
-        <span className="run-tag">Sample</span>
+        <span className="run-tag">Example</span>
         <Reliability poster={item.poster} />
       </div>
       <div className="run-actions">
@@ -115,89 +150,155 @@ function SurplusCard({ item, onClaim }) {
   );
 }
 
-// The 30-second sign-up: 4 fields, plus an optional private counter-offer
-// when claiming. Beta: saved to this device only.
-function JoinDialog({ state, member, onClose, onJoined }) {
+// Live read-back of what the alert areas box will be saved as, so typos
+// show up before saving.
+function AreaPreview({ text, postcode }) {
+  const typed = String(text || "").trim();
+  const { areas, unknown } = parseAlertAreas(typed || areaOf(postcode));
+  if (unknown.length) {
+    return (
+      <span className="field-hint field-hint--warn">
+        Not recognised: {unknown.join(", ")}. Try a town or region, or the postcode letters (e.g. G, KA).
+      </span>
+    );
+  }
+  if (!areas.length) {
+    return <span className="field-hint">Towns, regions or postcode letters, separated by commas. E.g. Glasgow, Ayrshire.</span>;
+  }
+  return (
+    <span className="field-hint">
+      {typed ? "" : "Your home area: "}We'll email you new runs in {areas.map((a) => `${areaName(a)} (${a})`).join(", ")}.
+    </span>
+  );
+}
+
+// One dialog for every step: sign in, your details & alerts, claim,
+// counter-offer, and the "this is only an example" note.
+// state = { kind: "signin" | "profile" | "claim" | "counter" | "example", item?, next? }
+function RunsDialog({ state, profile, onClose, onProfileSaved, onDone }) {
   const ref = useRef(null);
-  const joinedRef = useRef(false);
-  const [f, setF] = useState({ name: "", mobile: "", postcode: "", vehicle: "swb", counter: "" });
+  const [f, setF] = useState({});
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  const [pending, startTransition] = useTransition();
 
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (state) {
-      joinedRef.current = false;
       setError("");
       setResult(null);
-      setF((p) => ({ ...p, ...(member || {}), counter: "" }));
+      setF({
+        name: profile?.name || "",
+        mobile: profile?.mobile || "",
+        postcode: profile?.postcode || "",
+        vehicle: profile?.vehicle || "swb",
+        alertsEmail: profile ? profile.alertsEmail : true,
+        alertAreas: profile ? [...new Set(profile.alertAreas.map(areaName))].join(", ") : "",
+        counter: "",
+      });
       if (!d.open) d.showModal();
     } else if (d.open) {
       d.close();
     }
-    // Only re-run when a new dialog is asked for; member changes while it's
-    // open (after sign-up) must not reset or reopen it.
+    // Only reset when a new dialog is asked for.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
-  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
-
-  const submit = (e) => {
-    e.preventDefault();
-    const mobile = f.mobile.replace(/\s+/g, "");
-    if (!f.name.trim() || !/^(\+44|0)7\d{9}$/.test(mobile) || !f.postcode.trim()) {
-      setError("Add your name, a UK mobile (07...) and your postcode.");
-      return;
-    }
-    const saved = { name: f.name.trim(), mobile, postcode: f.postcode.trim().toUpperCase(), vehicle: f.vehicle };
-    onJoined(saved);
-    if (state.kind === "post") {
-      joinedRef.current = true;
-      ref.current?.close();
-      return;
-    }
-    setResult({ counter: f.counter });
-  };
-
-  const claiming = state && state.kind !== "post";
+  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const close = () => ref.current?.close();
+  const kind = state?.kind;
   const target = state?.item;
 
+  const saveProfile = (e) => {
+    e.preventDefault();
+    const alertAreas = f.alertAreas.trim() || areaOf(f.postcode);
+    startTransition(async () => {
+      const res = await saveRunsProfile({ ...f, alertAreas });
+      if (res?.error) return setError(res.error);
+      onProfileSaved(res.profile, state);
+    });
+  };
+
+  const doClaim = () => {
+    startTransition(async () => {
+      const res = await claimRun(target.id);
+      if (res?.needsProfile) return onProfileSaved(null, { kind: "profile", then: state });
+      if (res?.error) return setError(res.error);
+      setResult({ claimed: res.contact });
+      onDone();
+    });
+  };
+
+  const doCounter = (e) => {
+    e.preventDefault();
+    startTransition(async () => {
+      const res = await sendCounterOffer(target.id, f.counter);
+      if (res?.needsProfile) return onProfileSaved(null, { kind: "profile", then: state });
+      if (res?.error) return setError(res.error);
+      setResult({ counter: res.price });
+    });
+  };
+
+  const eyebrow = { signin: "Sign in", profile: "Your details", claim: "Claim", counter: "Counter-offer", example: "Example run" }[kind] || "";
+  const title =
+    kind === "signin"
+      ? "Sign in with your email"
+      : kind === "profile"
+        ? "Your details & alerts"
+        : kind === "example"
+          ? "This one's just an example"
+          : result
+            ? result.claimed
+              ? "It's yours"
+              : "Sent"
+            : kind === "claim"
+              ? "Claim this run?"
+              : "Send a counter-offer";
+
   return (
-    <dialog
-      ref={ref}
-      className="sample-modal join-modal"
-      onClose={() => onClose(joinedRef.current)}
-      aria-labelledby="join-title"
-    >
+    <dialog ref={ref} className="sample-modal join-modal" onClose={onClose} aria-labelledby="join-title">
       <div className="sample-modal-head">
         <div>
-          <p className="sample-modal-eyebrow">{claiming ? (state.kind === "counter" ? "Counter-offer" : "Claim") : "Post a run"}</p>
-          <h2 id="join-title">{result ? "Nearly there" : member ? "Check your details" : "30-second sign-up"}</h2>
+          <p className="sample-modal-eyebrow">{eyebrow}</p>
+          <h2 id="join-title">{title}</h2>
         </div>
-        <button type="button" className="sample-modal-close" onClick={() => ref.current?.close()} aria-label="Close">
+        <button type="button" className="sample-modal-close" onClick={close} aria-label="Close">
           &times;
         </button>
       </div>
-      {result ? (
-        <div className="join-body">
-          <p className="notice notice--info">
-            The Runs board is in beta, so this is a sample run and nothing has been sent to the poster
-            {result.counter ? ` (your £${result.counter} counter-offer included)` : ""}. Your details are saved on
-            this phone only, ready for when the board opens up properly.
-          </p>
-          <button type="button" className="button tool-primary-modal" onClick={() => ref.current?.close()}>
-            Back to the board
+
+      {(kind === "claim" || kind === "counter") && target && !result ? (
+        <p className="join-target" style={{ margin: "14px 20px 0" }}>
+          <strong>
+            {target.from} → {target.to}
+          </strong>{" "}
+          · £{target.price} · {target.window}
+        </p>
+      ) : null}
+
+      {kind === "signin" ? (
+        <form className="join-body" action={runsSignIn}>
+          <p>We'll email you a link. Tap it and you're in, no password. Same sign-in as RAMS customers.</p>
+          <input type="hidden" name="next" value={state.next || ""} />
+          <div className="field">
+            <label htmlFor="runs-email">Email address</label>
+            <input id="runs-email" name="email" type="email" required autoComplete="email" placeholder="you@example.com" />
+          </div>
+          <button type="submit" className="button tool-primary-modal">
+            Send sign-in link
           </button>
-        </div>
-      ) : (
-        <form className="join-body" onSubmit={submit} noValidate>
-          {claiming && target ? (
-            <p className="join-target">
-              <strong>{target.from ? `${target.from} → ${target.to}` : target.item}</strong>
-              {target.price ? ` · £${target.price}` : " · Free"}
-            </p>
-          ) : null}
+          <p className="field-hint">
+            Free to post and claim. See our <a href="/privacy">Privacy Policy</a>.
+          </p>
+        </form>
+      ) : null}
+
+      {kind === "profile" ? (
+        <form className="join-body" onSubmit={saveProfile} noValidate>
+          <p className="field-hint" style={{ marginTop: 0 }}>
+            Your name and mobile only go to the other person once a run is claimed. They're never shown on the board.
+          </p>
           <div className="field">
             <label htmlFor="join-name">Name or business</label>
             <input id="join-name" value={f.name} onChange={set("name")} autoComplete="organization" />
@@ -223,29 +324,103 @@ function JoinDialog({ state, member, onClose, onJoined }) {
               </select>
             </div>
           </div>
-          {state?.kind === "counter" ? (
+          <label className="check-row">
+            <input type="checkbox" checked={!!f.alertsEmail} onChange={set("alertsEmail")} />
+            <span>Email me when a new run is posted near me</span>
+          </label>
+          {f.alertsEmail ? (
             <div className="field">
-              <label htmlFor="join-counter">Your price (£), only the poster sees it</label>
-              <input id="join-counter" value={f.counter} onChange={set("counter")} inputMode="decimal" />
+              <label htmlFor="join-areas">Areas to get runs for</label>
+              <input
+                id="join-areas"
+                value={f.alertAreas}
+                onChange={set("alertAreas")}
+                placeholder={areaOf(f.postcode) ? `e.g. ${areaName(areaOf(f.postcode))}` : "e.g. Glasgow, Ayrshire"}
+              />
+              <AreaPreview text={f.alertAreas} postcode={f.postcode} />
             </div>
           ) : null}
           {error ? <p className="notice" role="alert">{error}</p> : null}
-          <button type="submit" className="button tool-primary-modal">
-            {state?.kind === "post" ? "Continue to post" : state?.kind === "counter" ? "Send counter-offer" : "Claim this run"}
+          <button type="submit" className="button tool-primary-modal" disabled={pending}>
+            {pending ? "Saving..." : state?.then ? "Save and carry on" : "Save"}
           </button>
-          <p className="field-hint">You pay each other directly on pickup or delivery. Ramsforge never takes payment for runs.</p>
         </form>
-      )}
+      ) : null}
+
+      {kind === "claim" && !result ? (
+        <div className="join-body">
+          <p>
+            First to claim gets it. We'll send the poster your name and mobile, and send you their number and the full
+            postcodes. You pay each other direct.
+          </p>
+          {error ? <p className="notice" role="alert">{error}</p> : null}
+          <button type="button" className="button tool-primary-modal" onClick={doClaim} disabled={pending}>
+            {pending ? "Claiming..." : "Claim this run"}
+          </button>
+        </div>
+      ) : null}
+
+      {kind === "counter" && !result ? (
+        <form className="join-body" onSubmit={doCounter} noValidate>
+          <div className="field">
+            <label htmlFor="join-counter">Your price (£), only the poster sees it</label>
+            <input id="join-counter" value={f.counter} onChange={set("counter")} inputMode="decimal" />
+          </div>
+          <p className="field-hint">The poster gets your offer and your mobile by email, and rings you if it works for them.</p>
+          {error ? <p className="notice" role="alert">{error}</p> : null}
+          <button type="submit" className="button tool-primary-modal" disabled={pending}>
+            {pending ? "Sending..." : "Send counter-offer"}
+          </button>
+        </form>
+      ) : null}
+
+      {result ? (
+        <div className="join-body">
+          {result.claimed ? (
+            <p className="notice notice--info">
+              Ring {result.claimed.name} on <a href={`tel:${result.claimed.mobile}`}>{result.claimed.mobile}</a> to
+              confirm the time. Pickup {result.claimed.fromPostcode}, drop-off {result.claimed.toPostcode}. We've emailed you
+              both the details too.
+            </p>
+          ) : (
+            <p className="notice notice--info">
+              Your £{result.counter} offer's gone to the poster. If it works for them, they'll ring you.
+            </p>
+          )}
+          <button type="button" className="button tool-primary-modal" onClick={close}>
+            Back to the board
+          </button>
+        </div>
+      ) : null}
+
+      {kind === "example" ? (
+        <div className="join-body">
+          <p className="notice notice--info">
+            Examples show how the board works while your area is quiet. Real runs posted by trades show up above them,
+            and you can claim those.
+          </p>
+          <button type="button" className="button tool-primary-modal" onClick={close}>
+            Back to the board
+          </button>
+        </div>
+      ) : null}
     </dialog>
   );
 }
 
-function PostRunForm({ onPosted, onCancel, member }) {
+// Shown under a postcode box when what's typed isn't a postcode (e.g. a town).
+function PostcodeHint({ value }) {
+  const v = String(value || "").trim();
+  if (v.length < 2 || looksLikePostcode(v)) return null;
+  return <span className="field-hint field-hint--warn">Needs a postcode, not a town. E.g. G52 2RW (or just G52).</span>;
+}
+
+function PostRunForm({ onPosted, onCancel, profile, onNeedProfile }) {
   const [f, setF] = useState({
-    from: member?.postcode || "",
+    from: profile?.postcode || "",
     to: "",
     load: "",
-    vehicleId: member?.vehicle && member.vehicle !== "none" ? member.vehicle : "swb",
+    vehicleId: profile?.vehicle && profile.vehicle !== "none" ? profile.vehicle : "swb",
     window: "",
     payment: "Cash on delivery",
     miles: "",
@@ -253,13 +428,15 @@ function PostRunForm({ onPosted, onCancel, member }) {
     heavy: false,
     urgent: false,
   });
+  const [towns, setTowns] = useState({ fromTown: "", toTown: "" });
   const [lookup, setLookup] = useState({ state: "idle", note: "" });
   const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
 
-  // Estimate miles once both postcodes look complete enough.
+  // Estimate miles (and town names for the card) once both postcodes look complete enough.
   useEffect(() => {
-    if (f.from.trim().length < 2 || f.to.trim().length < 2) return;
+    if (!looksLikePostcode(f.from) || !looksLikePostcode(f.to)) return;
     let cancelled = false;
     const t = setTimeout(async () => {
       setLookup({ state: "busy", note: "" });
@@ -268,6 +445,7 @@ function PostRunForm({ onPosted, onCancel, member }) {
         if (cancelled) return;
         if (est) {
           setF((p) => ({ ...p, miles: String(est.miles) }));
+          setTowns({ fromTown: est.fromTown, toTown: est.toTown });
           setLookup({ state: "ok", note: `About ${est.miles} miles by road (estimate). Change it if you know better.` });
         } else {
           setLookup({ state: "fail", note: "Couldn't work out the distance. Type the miles in." });
@@ -288,8 +466,8 @@ function PostRunForm({ onPosted, onCancel, member }) {
   const submit = (e) => {
     e.preventDefault();
     const missing = [];
-    if (!f.from.trim()) missing.push("pickup postcode");
-    if (!f.to.trim()) missing.push("drop-off postcode");
+    if (!looksLikePostcode(f.from)) missing.push("a pickup postcode (e.g. KA11 2DL)");
+    if (!looksLikePostcode(f.to)) missing.push("a drop-off postcode (e.g. G52 2RW)");
     if (!f.load.trim()) missing.push("load");
     if (!f.window.trim()) missing.push("collection window");
     if (!(parseFloat(f.offer) > 0)) missing.push("your price");
@@ -297,37 +475,32 @@ function PostRunForm({ onPosted, onCancel, member }) {
       setError(`Still needed: ${missing.join(", ")}.`);
       return;
     }
-    const v = vehicleById(f.vehicleId);
-    onPosted({
-      id: `mine-${Date.now()}`,
-      mine: true,
-      area: areaOf(f.from),
-      from: f.from.trim().toUpperCase(),
-      to: f.to.trim().toUpperCase(),
-      miles: Math.round(parseFloat(f.miles) || 0),
-      load: f.load.trim(),
-      vehicle: v.label,
-      window: f.window.trim(),
-      price: Math.round(parseFloat(f.offer)),
-      payment: f.payment,
-      heavy: f.heavy,
-      urgent: f.urgent,
-      poster: { name: member?.name || "You", runs: 0, onTime: 0 },
+    setError("");
+    startTransition(async () => {
+      const res = await postRun({ ...f, ...towns, price: f.offer });
+      if (res?.needsProfile) return onNeedProfile();
+      if (res?.error) return setError(res.error);
+      onPosted({ from: f.from.trim().toUpperCase(), to: f.to.trim().toUpperCase(), price: Math.round(parseFloat(f.offer)) });
     });
   };
 
   return (
     <form className="tool-panel run-post" onSubmit={submit} noValidate>
       <h2>Post a run</h2>
-      <p className="tool-panel-sub">Set a fixed price. Local van and trailer owners claim it.</p>
+      <p className="tool-panel-sub">
+        Set a fixed price. Local van and trailer owners claim it. Only the postcode district shows on the board; the full
+        postcode goes to whoever claims it.
+      </p>
       <div className="form-grid">
         <div className="field">
           <label htmlFor="run-from">Pickup postcode</label>
           <input id="run-from" value={f.from} onChange={set("from")} placeholder="e.g. KA11 1AA" autoCapitalize="characters" />
+          <PostcodeHint value={f.from} />
         </div>
         <div className="field">
           <label htmlFor="run-to">Drop-off postcode</label>
           <input id="run-to" value={f.to} onChange={set("to")} placeholder="e.g. KA1 2BB" autoCapitalize="characters" />
+          <PostcodeHint value={f.to} />
         </div>
         <div className="field span-2">
           <label htmlFor="run-load">What's the load?</label>
@@ -396,8 +569,8 @@ function PostRunForm({ onPosted, onCancel, member }) {
       ) : null}
       {error ? <p className="notice" role="alert">{error}</p> : null}
       <div className="tool-actions">
-        <button type="submit" className="button tool-primary">
-          Post run
+        <button type="submit" className="button tool-primary" disabled={pending}>
+          {pending ? "Posting..." : "Post run"}
         </button>
         <button type="button" className="button-ghost" onClick={onCancel}>
           Cancel
@@ -407,67 +580,97 @@ function PostRunForm({ onPosted, onCancel, member }) {
   );
 }
 
-export default function RunsBoard() {
+export default function RunsBoard({ initialRuns = [], viewer = null }) {
+  const router = useRouter();
   const [area, setArea] = useState("all");
   const [tab, setTab] = useState("runs");
-  const [member, setMember] = useState(null);
-  const [myRuns, setMyRuns] = useState([]);
+  const [profile, setProfile] = useState(viewer?.profile || null);
   const [dialog, setDialog] = useState(null);
   const [posting, setPosting] = useState(false);
   const [justPosted, setJustPosted] = useState(null);
+  const [busy, startTransition] = useTransition();
+  const signedIn = !!viewer;
 
-  useEffect(() => {
-    let saved = null;
-    try {
-      saved = JSON.parse(localStorage.getItem(MEMBER_KEY) || "null");
-      setMember(saved);
-      setMyRuns(JSON.parse(localStorage.getItem(MY_RUNS_KEY) || "[]"));
-    } catch {}
-    // /runs?post=1 (the homepage "Post a run" button) opens the post flow.
-    if (new URLSearchParams(window.location.search).get("post") === "1") {
-      if (!saved) setDialog({ kind: "post" });
-      setPosting(true);
-    }
-  }, []);
+  useEffect(() => setProfile(viewer?.profile || null), [viewer]);
 
-  const saveMember = (m) => {
-    setMember(m);
-    try {
-      localStorage.setItem(MEMBER_KEY, JSON.stringify(m));
-    } catch {}
+  // Opens the post flow at whatever step the user is at: sign in, add
+  // details, or straight to the form.
+  const startPost = () => {
+    setJustPosted(null);
+    setTab("runs");
+    if (!signedIn) return setDialog({ kind: "signin", next: "post" });
+    if (!profile) return setDialog({ kind: "profile", then: { kind: "post" } });
+    setPosting(true);
   };
 
-  const runs = useMemo(() => {
-    const all = [...myRuns, ...SAMPLE_RUNS];
-    return area === "all" ? all : all.filter((r) => r.area === area);
-  }, [area, myRuns]);
+  // /runs?post=1 (the homepage "Post a run" button, and the sign-in link
+  // from the post flow) opens the post flow.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("post") === "1") startPost();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const needsAccount = (next) => {
+    if (!signedIn) return setDialog({ kind: "signin" }), true;
+    if (!profile) return setDialog({ kind: "profile", then: next }), true;
+    return false;
+  };
+
+  const openClaim = (run) => {
+    if (!run.real) return setDialog({ kind: "example" });
+    const next = { kind: "claim", item: run };
+    if (!needsAccount(next)) setDialog(next);
+  };
+  const openCounter = (run) => {
+    if (!run.real) return setDialog({ kind: "example" });
+    const next = { kind: "counter", item: run };
+    if (!needsAccount(next)) setDialog(next);
+  };
+
+  const onProfileSaved = (saved, state) => {
+    if (saved) setProfile(saved);
+    const then = state?.then;
+    if (!saved) return setDialog(state); // asked to add details first
+    if (then?.kind === "post") {
+      setDialog(null);
+      setPosting(true);
+    } else if (then) {
+      setDialog(then);
+    } else {
+      setDialog(null);
+    }
+  };
+
+  const onTakeDown = (run) => {
+    startTransition(async () => {
+      await takeDownRun(run.id);
+      router.refresh();
+    });
+  };
+
+  const onPosted = (run) => {
+    setPosting(false);
+    setJustPosted(run);
+    setArea("all");
+    router.refresh();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const realRuns = useMemo(
+    () => (area === "all" ? initialRuns : initialRuns.filter((r) => r.area === area)),
+    [area, initialRuns]
+  );
+  // Examples only fill the gap while an area has no real open runs.
+  const examples = useMemo(() => {
+    if (realRuns.some((r) => r.status === "open" && !r.mine)) return [];
+    return area === "all" ? SAMPLE_RUNS : SAMPLE_RUNS.filter((r) => r.area === area);
+  }, [area, realRuns]);
   const surplus = useMemo(
     () => (area === "all" ? SAMPLE_SURPLUS : SAMPLE_SURPLUS.filter((s) => s.area === area)),
     [area]
   );
 
-  const startPost = () => {
-    setJustPosted(null);
-    if (!member) {
-      setDialog({ kind: "post" });
-    }
-    setPosting(true);
-    setTab("runs");
-  };
-
-  const onPosted = (run) => {
-    const next = [run, ...myRuns].slice(0, 10);
-    setMyRuns(next);
-    try {
-      localStorage.setItem(MY_RUNS_KEY, JSON.stringify(next));
-    } catch {}
-    setPosting(false);
-    setJustPosted(run);
-    setArea("all");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const list = tab === "runs" ? runs : surplus;
+  const cardProps = { onClaim: openClaim, onCounter: openCounter, onTakeDown, busy };
 
   return (
     <div>
@@ -493,50 +696,93 @@ export default function RunsBoard() {
         ))}
       </div>
 
+      <p className="runs-account">
+        {signedIn ? (
+          <>
+            Signed in as {viewer.email}.{" "}
+            <button type="button" className="link-button" onClick={() => setDialog({ kind: "profile" })}>
+              Your details &amp; alerts
+            </button>
+            {profile?.alertsEmail && profile.alertAreas.length
+              ? ` · Emailing you new runs in ${[...new Set(profile.alertAreas.map(areaName))].join(", ")}`
+              : ""}
+          </>
+        ) : (
+          <>
+            Free to browse.{" "}
+            <button type="button" className="link-button" onClick={() => setDialog({ kind: "signin" })}>
+              Sign in
+            </button>{" "}
+            to post, claim, or get emailed new runs near you.
+          </>
+        )}
+      </p>
+
       {justPosted ? (
         <div style={{ marginBottom: 18 }}>
           <div className="done-card">
-            <h2>Your run is on the board (beta)</h2>
+            <h2>Your run is on the board</h2>
             <p>
-              {justPosted.from} → {justPosted.to}, £{justPosted.price}. While the board's in beta, your run is only
-              saved on this phone and other people can't see it yet.
+              {justPosted.from} → {justPosted.to}, £{justPosted.price}. Drivers who asked for alerts in that area are
+              being emailed now. We'll email you the moment someone claims it.
             </p>
           </div>
           <NextStepBanner text="Starting work on-site? Generate a RAMS for this job in 2 minutes." cta="Create my RAMS" />
         </div>
       ) : null}
 
-      {posting && member ? (
-        <PostRunForm member={member} onPosted={onPosted} onCancel={() => setPosting(false)} />
+      {posting && profile ? (
+        <PostRunForm
+          profile={profile}
+          onPosted={onPosted}
+          onCancel={() => setPosting(false)}
+          onNeedProfile={() => setDialog({ kind: "profile", then: { kind: "post" } })}
+        />
       ) : null}
 
-      <div className="runs-list">
-        {list.length ? (
-          list.map((item) =>
-            tab === "runs" ? (
-              <RunCard
-                key={item.id}
-                run={item}
-                onClaim={(r) => setDialog({ kind: "claim", item: r })}
-                onCounter={(r) => setDialog({ kind: "counter", item: r })}
-              />
+      {tab === "runs" ? (
+        <>
+          <div className="runs-list">
+            {realRuns.map((r) => (
+              <RunCard key={r.id} run={r} {...cardProps} />
+            ))}
+          </div>
+          {examples.length ? (
+            <>
+              <p className="runs-examples-note">
+                {realRuns.length ? "Quiet here just now. " : "No real runs posted here yet. "}
+                These are examples of how runs look:
+              </p>
+              <div className="runs-list">
+                {examples.map((r) => (
+                  <RunCard key={r.id} run={r} {...cardProps} />
+                ))}
+              </div>
+            </>
+          ) : null}
+          {!realRuns.length && !examples.length ? (
+            <p className="runs-empty">Nothing in this area yet. Be the first to post one.</p>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <p className="runs-examples-note">Site Surplus is coming soon. These are examples of how it'll look:</p>
+          <div className="runs-list">
+            {surplus.length ? (
+              surplus.map((s) => <SurplusCard key={s.id} item={s} onClaim={() => setDialog({ kind: "example" })} />)
             ) : (
-              <SurplusCard key={item.id} item={item} onClaim={(s) => setDialog({ kind: "claim", item: s })} />
-            )
-          )
-        ) : (
-          <p className="runs-empty">Nothing in this area yet. Be the first to post one.</p>
-        )}
-      </div>
+              <p className="runs-empty">Nothing in this area yet.</p>
+            )}
+          </div>
+        </>
+      )}
 
-      <JoinDialog
+      <RunsDialog
         state={dialog}
-        member={member}
-        onClose={(joined) => {
-          if (dialog?.kind === "post" && !joined) setPosting(false);
-          setDialog(null);
-        }}
-        onJoined={saveMember}
+        profile={profile}
+        onClose={() => setDialog(null)}
+        onProfileSaved={onProfileSaved}
+        onDone={() => router.refresh()}
       />
     </div>
   );
