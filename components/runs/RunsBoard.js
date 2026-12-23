@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import NextStepBanner from "@/components/hub/NextStepBanner";
 import { AREAS, SAMPLE_RUNS, SAMPLE_SURPLUS } from "@/lib/runs/sampleRuns";
-import { VEHICLES, EXTRA_HEAVY, EXTRA_URGENT, guidePrice, isLowOffer, estimateMiles, vehicleById } from "@/lib/runs/priceGuide";
+import { VEHICLES, EXTRA_HEAVY, EXTRA_URGENT, guidePrice, isLowOffer, estimateMiles, vehicleById, looksLikePostcode } from "@/lib/runs/priceGuide";
 import { areaName, parseAlertAreas } from "@/lib/runs/postcodeAreas";
 import { runsSignIn, saveRunsProfile, postRun, takeDownRun, claimRun, sendCounterOffer } from "@/app/runs/actions";
 
@@ -408,6 +408,13 @@ function RunsDialog({ state, profile, onClose, onProfileSaved, onDone }) {
   );
 }
 
+// Shown under a postcode box when what's typed isn't a postcode (e.g. a town).
+function PostcodeHint({ value }) {
+  const v = String(value || "").trim();
+  if (v.length < 2 || looksLikePostcode(v)) return null;
+  return <span className="field-hint field-hint--warn">Needs a postcode, not a town. E.g. G52 2RW (or just G52).</span>;
+}
+
 function PostRunForm({ onPosted, onCancel, profile, onNeedProfile }) {
   const [f, setF] = useState({
     from: profile?.postcode || "",
@@ -429,7 +436,7 @@ function PostRunForm({ onPosted, onCancel, profile, onNeedProfile }) {
 
   // Estimate miles (and town names for the card) once both postcodes look complete enough.
   useEffect(() => {
-    if (f.from.trim().length < 2 || f.to.trim().length < 2) return;
+    if (!looksLikePostcode(f.from) || !looksLikePostcode(f.to)) return;
     let cancelled = false;
     const t = setTimeout(async () => {
       setLookup({ state: "busy", note: "" });
@@ -459,8 +466,8 @@ function PostRunForm({ onPosted, onCancel, profile, onNeedProfile }) {
   const submit = (e) => {
     e.preventDefault();
     const missing = [];
-    if (!f.from.trim()) missing.push("pickup postcode");
-    if (!f.to.trim()) missing.push("drop-off postcode");
+    if (!looksLikePostcode(f.from)) missing.push("a pickup postcode (e.g. KA11 2DL)");
+    if (!looksLikePostcode(f.to)) missing.push("a drop-off postcode (e.g. G52 2RW)");
     if (!f.load.trim()) missing.push("load");
     if (!f.window.trim()) missing.push("collection window");
     if (!(parseFloat(f.offer) > 0)) missing.push("your price");
@@ -488,10 +495,12 @@ function PostRunForm({ onPosted, onCancel, profile, onNeedProfile }) {
         <div className="field">
           <label htmlFor="run-from">Pickup postcode</label>
           <input id="run-from" value={f.from} onChange={set("from")} placeholder="e.g. KA11 1AA" autoCapitalize="characters" />
+          <PostcodeHint value={f.from} />
         </div>
         <div className="field">
           <label htmlFor="run-to">Drop-off postcode</label>
           <input id="run-to" value={f.to} onChange={set("to")} placeholder="e.g. KA1 2BB" autoCapitalize="characters" />
+          <PostcodeHint value={f.to} />
         </div>
         <div className="field span-2">
           <label htmlFor="run-load">What's the load?</label>
