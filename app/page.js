@@ -4,10 +4,14 @@ import HeroPhoneOverlay from "@/components/HeroPhoneOverlay";
 import PillarCards from "@/components/hub/PillarCards";
 import RunsHero from "@/components/runs/RunsHero";
 import SampleRamsButton from "@/components/hub/SampleRamsButton";
+import SampleRamsModal from "@/components/hub/SampleRamsModal";
 import { trades } from "@/lib/trades";
 import { industries } from "@/lib/industries";
 
 export const metadata = {
+  title: "Ramsforge — Local Van Runs, UK RAMS & Free Trade Tools",
+  description:
+    "Fixed-price local van & trailer runs, 2-minute UK RAMS for £15 per document, free digital waste transfer notes, and free quote builder & site calculators for UK trades.",
   alternates: { canonical: "https://ramsforge.co.uk" },
 };
 
@@ -79,6 +83,9 @@ export default function HomePage() {
       </div>
 
       <PillarCards />
+
+      {/* One shared modal for every "See a sample" button on the page. */}
+      <SampleRamsModal />
 
       <script
         type="application/ld+json"
