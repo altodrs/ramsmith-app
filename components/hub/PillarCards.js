@@ -46,7 +46,7 @@ export default function PillarCards() {
       <div className="pillar-band-inner">
         <div className="pillar-band-head">
           <h2 id="pillar-band-title">Four tools. Paperwork sorted.</h2>
-          <p>Pay for the RAMS. Everything else is free.</p>
+          <p>Pay-as-you-go RAMS, local van runs, and free everyday site tools.</p>
         </div>
         <div className="pillar-grid">
           {CARDS.map((c) => (
