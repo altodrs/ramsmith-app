@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import NextStepBanner from "@/components/hub/NextStepBanner";
 import { AREAS, SAMPLE_RUNS, SAMPLE_SURPLUS } from "@/lib/runs/sampleRuns";
 import { VEHICLES, EXTRA_HEAVY, EXTRA_URGENT, guidePrice, isLowOffer, estimateMiles, vehicleById } from "@/lib/runs/priceGuide";
+import { areaName, parseAlertAreas } from "@/lib/runs/postcodeAreas";
 import { runsSignIn, saveRunsProfile, postRun, takeDownRun, claimRun, sendCounterOffer } from "@/app/runs/actions";
 
 // Real runs come from Postgres (app/runs/page.js passes them in). Posting,
@@ -149,6 +150,28 @@ function SurplusCard({ item, onClaim }) {
   );
 }
 
+// Live read-back of what the alert areas box will be saved as, so typos
+// show up before saving.
+function AreaPreview({ text, postcode }) {
+  const typed = String(text || "").trim();
+  const { areas, unknown } = parseAlertAreas(typed || areaOf(postcode));
+  if (unknown.length) {
+    return (
+      <span className="field-hint field-hint--warn">
+        Not recognised: {unknown.join(", ")}. Try a town or region, or the postcode letters (e.g. G, KA).
+      </span>
+    );
+  }
+  if (!areas.length) {
+    return <span className="field-hint">Towns, regions or postcode letters, separated by commas. E.g. Glasgow, Ayrshire.</span>;
+  }
+  return (
+    <span className="field-hint">
+      {typed ? "" : "Your home area: "}We'll email you new runs in {areas.map((a) => `${areaName(a)} (${a})`).join(", ")}.
+    </span>
+  );
+}
+
 // One dialog for every step: sign in, your details & alerts, claim,
 // counter-offer, and the "this is only an example" note.
 // state = { kind: "signin" | "profile" | "claim" | "counter" | "example", item?, next? }
@@ -171,7 +194,7 @@ function RunsDialog({ state, profile, onClose, onProfileSaved, onDone }) {
         postcode: profile?.postcode || "",
         vehicle: profile?.vehicle || "swb",
         alertsEmail: profile ? profile.alertsEmail : true,
-        alertAreas: profile ? profile.alertAreas.join(", ") : "",
+        alertAreas: profile ? [...new Set(profile.alertAreas.map(areaName))].join(", ") : "",
         counter: "",
       });
       if (!d.open) d.showModal();
@@ -307,15 +330,14 @@ function RunsDialog({ state, profile, onClose, onProfileSaved, onDone }) {
           </label>
           {f.alertsEmail ? (
             <div className="field">
-              <label htmlFor="join-areas">Postcode areas</label>
+              <label htmlFor="join-areas">Areas to get runs for</label>
               <input
                 id="join-areas"
                 value={f.alertAreas}
                 onChange={set("alertAreas")}
-                placeholder={areaOf(f.postcode) || "e.g. KA, G, PA"}
-                autoCapitalize="characters"
+                placeholder={areaOf(f.postcode) ? `e.g. ${areaName(areaOf(f.postcode))}` : "e.g. Glasgow, Ayrshire"}
               />
-              <span className="field-hint">The letters at the start of the postcode, e.g. KA, G, PA. Leave blank for your home area.</span>
+              <AreaPreview text={f.alertAreas} postcode={f.postcode} />
             </div>
           ) : null}
           {error ? <p className="notice" role="alert">{error}</p> : null}
@@ -672,7 +694,9 @@ export default function RunsBoard({ initialRuns = [], viewer = null }) {
             <button type="button" className="link-button" onClick={() => setDialog({ kind: "profile" })}>
               Your details &amp; alerts
             </button>
-            {profile?.alertsEmail && profile.alertAreas.length ? ` · Emailing you new runs in ${profile.alertAreas.join(", ")}` : ""}
+            {profile?.alertsEmail && profile.alertAreas.length
+              ? ` · Emailing you new runs in ${[...new Set(profile.alertAreas.map(areaName))].join(", ")}`
+              : ""}
           </>
         ) : (
           <>
